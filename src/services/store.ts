@@ -108,6 +108,25 @@ export const SEED_PROFILES: UserProfile[] = [
     createdAt: "2026-11-20T14:30:00Z"
   },
   {
+    id: "usr_ngo_harohalli",
+    role: "receiver",
+    name: "Karuna Seva Anathashram Harohalli",
+    email: "care@karunasevaharohalli.org",
+    phone: "+91 98804 55112",
+    organizationName: "Karuna Seva Trust, Harohalli",
+    registrationNumber: "RAM/NGO/2021-4418 (12A)",
+    receiverType: "anathashram",
+    isVerified: true,
+    verificationDate: "2024-05-12T10:00:00Z",
+    mealsDonated: 0,
+    kgRescued: 3150,
+    deliveriesCompleted: 0,
+    ratingAvg: 4.9,
+    ratingCount: 24,
+    badgeLevel: "Silver",
+    createdAt: "2024-04-20T09:00:00Z"
+  },
+  {
     id: "usr_vol_arjun",
     role: "volunteer",
     name: "Arjun Rao (Volunteer Driver)",
@@ -141,14 +160,178 @@ export const SEED_PROFILES: UserProfile[] = [
   }
 ];
 
-// Helper to create future safe-until dates relative to now
+// Helper to create fresh future safe-until dates relative to current time
+const hoursFrom = (baseMs: number, h: number) => new Date(baseMs + h * 3600 * 1000).toISOString();
 const nowMs = Date.now();
-const hours = (h: number) => new Date(nowMs + h * 3600 * 1000).toISOString();
+const hours = (h: number) => hoursFrom(nowMs, h);
+
+// Map of seed ID -> default fresh hours window (used to keep demo lots non-expired)
+const SEED_LIFETIME_HOURS: Record<string, number> = {
+  "list-haro-01": 6.5,
+  "list-haro-02": 1.9,
+  "list-haro-03": 4.5,
+  "list-haro-04": 3.8,
+  "list-haro-05": 8.5,
+  "list-haro-06": 10.5,
+  "list-blr-01": 2.4,
+  "list-blr-02": 1.8,
+  "list-blr-03": 5.0,
+  "list-blr-04": 4.2,
+  "list-blr-05": 6.0,
+  "list-blr-06": 2.8,
+  "list-blr-07": 7.5,
+  "list-blr-08": 3.5,
+  "list-blr-09": 5.5,
+  "list-blr-10": 4.0,
+  "list-blr-11": 7.0,
+  "list-blr-12": 9.0,
+  "list-blr-13": 10.0,
+  "list-blr-14": 3.2,
+  "list-blr-15": 5.8
+};
+
+const SEED_VERSION = '2026-12-02-harohalli-v2';
 
 // ==============================================================================
-// 15 REALISTIC SAMPLE LISTINGS AROUND BENGALURU
+// REALISTIC SAMPLE LISTINGS: HAROHALLI, KARNATAKA + BENGALURU
 // ==============================================================================
-export const SEED_LISTINGS: FoodListing[] = [
+export function buildFreshSeedListings(baseMs: number = Date.now()): FoodListing[] {
+  const h = (hrs: number) => hoursFrom(baseMs, hrs);
+  const ago = (mins: number) => new Date(baseMs - mins * 60 * 1000).toISOString();
+
+  return [
+  {
+    id: "list-haro-01",
+    donorId: "usr_donor_haro_dsu",
+    donorName: "DSU Harohalli Campus Mess",
+    donorPhone: "+91 98455 71204",
+    donorOrg: "Dayananda Sagar University Mess",
+    donorRating: 4.9,
+    title: "Ragi Mudde, Bassaru, Steamed Rice & Veg Sambar",
+    description: "Freshly cooked afternoon campus hostel lunch surplus. Kept steaming hot in insulated stainless steel vessels.",
+    photoUrl: "https://images.unsplash.com/photo-1610192244261-3f33de3f55e4?auto=format&fit=crop&w=800&q=80",
+    foodType: "veg",
+    quantityPlates: 130,
+    quantityKg: 52,
+    safeUntil: h(6.5),
+    pickupAddress: "Dayananda Sagar University Campus, Devarakaggalahalli, Harohalli, Karnataka 562112",
+    pickupLat: 12.6582,
+    pickupLng: 77.4336,
+    notes: "Collect from Main Hostel Dining Block Gate B. Security notified for NGO vehicles.",
+    safetyChecklistPassed: true,
+    status: "available",
+    createdAt: ago(25)
+  },
+  {
+    id: "list-haro-02",
+    donorId: "usr_donor_haro_maruthi",
+    donorName: "Sri Maruthi Kalyana Mantapa",
+    donorPhone: "+91 99002 64310",
+    donorOrg: "Harohalli Wedding Banquets",
+    donorRating: 5.0,
+    title: "Bisi Bele Bath, Veg Pulao & Mysore Pak Feast",
+    description: "Auspicious wedding lunch surplus in pristine untouched serving chafers. Sealed into 10kg thermal boxes.",
+    photoUrl: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=800&q=80",
+    foodType: "veg",
+    quantityPlates: 160,
+    quantityKg: 64,
+    safeUntil: h(1.9), // Urgent spotlight (<2h)
+    pickupAddress: "Kanakapura Main Road, Near Bus Stand, Harohalli, Karnataka 562112",
+    pickupLat: 12.6801,
+    pickupLng: 77.4699,
+    notes: "Urgent pickup! Auto or Tata Ace can pull right up to the kitchen portico.",
+    safetyChecklistPassed: true,
+    status: "available",
+    createdAt: ago(18)
+  },
+  {
+    id: "list-haro-03",
+    donorId: "usr_donor_haro_kiadb",
+    donorName: "KIADB Industrial Canteen Hub",
+    donorPhone: "+91 97415 88320",
+    donorOrg: "Harohalli Industrial Area Phase 1",
+    donorRating: 4.8,
+    title: "Chole, Jeera Pulao, Phulkas & Curd Rice",
+    description: "Industrial park shift meal excess. Hygienically packed in food-grade covered tubs.",
+    photoUrl: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80",
+    foodType: "veg",
+    quantityPlates: 95,
+    quantityKg: 38,
+    safeUntil: h(4.5),
+    pickupAddress: "KIADB Industrial Area Phase 1, Harohalli, Ramanagara, Karnataka",
+    pickupLat: 12.6831,
+    pickupLng: 77.4439,
+    notes: "Plot 42 Canteen Annex. Easy highway access from Kanakapura Road.",
+    safetyChecklistPassed: true,
+    status: "available",
+    createdAt: ago(32)
+  },
+  {
+    id: "list-haro-04",
+    donorId: "usr_donor_haro_circle",
+    donorName: "Harohalli Highway Feast Caterers",
+    donorPhone: "+91 98863 40911",
+    donorOrg: "NH-948 Royal Kitchen",
+    donorRating: 4.8,
+    title: "Nati Chicken Biryani, Kebab & Boiled Egg Masala",
+    description: "Family function excess. Non-veg containers chilled and sealed cleanly right after prep.",
+    photoUrl: "https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=800&q=80",
+    foodType: "non-veg",
+    quantityPlates: 70,
+    quantityKg: 30,
+    safeUntil: h(3.8),
+    pickupAddress: "Harohalli Circle, NH-948 Bengaluru-Kanakapura Hwy, Harohalli, Karnataka",
+    pickupLat: 12.6845,
+    pickupLng: 77.4660,
+    notes: "Clearly labeled non-veg thermal boxes ready at front reception.",
+    safetyChecklistPassed: true,
+    status: "available",
+    createdAt: ago(40)
+  },
+  {
+    id: "list-haro-05",
+    donorId: "usr_donor_haro_maralwadi",
+    donorName: "Maralwadi Samudaya Bhavana",
+    donorPhone: "+91 94482 55019",
+    donorOrg: "Harohalli Community Hall",
+    donorRating: 4.9,
+    title: "Paneer Butter Masala, Veg Biryani & Soft Chapatis",
+    description: "Community celebration dinner prepared fresh. Untouched excess neatly tray-packed.",
+    photoUrl: "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=800&q=80",
+    foodType: "veg",
+    quantityPlates: 85,
+    quantityKg: 34,
+    safeUntil: h(8.5),
+    pickupAddress: "Maralwadi Main Road, Harohalli, Kanakapura Taluk, Karnataka",
+    pickupLat: 12.6718,
+    pickupLng: 77.4795,
+    notes: "Ground floor dining hall exit. Extra disposable plates included.",
+    safetyChecklistPassed: true,
+    status: "available",
+    createdAt: ago(15)
+  },
+  {
+    id: "list-haro-06",
+    donorId: "usr_donor_haro_jakkasandra",
+    donorName: "Kanakapura Road Campus Dining",
+    donorPhone: "+91 96321 77402",
+    donorOrg: "Jakkasandra Student Mess",
+    donorRating: 4.9,
+    title: "Chitranna (Lemon Rice), Curd Rice & Masala Vada",
+    description: "College cultural event snack & meal surplus. Freshly cooked and individually packed in hygienic boxes.",
+    photoUrl: "https://images.unsplash.com/photo-1596797038530-2c107229654b?auto=format&fit=crop&w=800&q=80",
+    foodType: "veg",
+    quantityPlates: 60,
+    quantityKg: 22,
+    safeUntil: h(10.5),
+    pickupAddress: "Jakkasandra Cross, Near Harohalli, Kanakapura Road, Karnataka",
+    pickupLat: 12.6435,
+    pickupLng: 77.4410,
+    notes: "2-wheeler or car pickup easily accommodated at campus main gate.",
+    safetyChecklistPassed: true,
+    status: "available",
+    createdAt: ago(12)
+  },
   {
     id: "list-blr-01",
     donorId: "usr_donor_priya",
@@ -477,9 +660,12 @@ export const SEED_LISTINGS: FoodListing[] = [
     notes: "Rear service gate 2.",
     safetyChecklistPassed: true,
     status: "available",
-    createdAt: new Date(nowMs - 65 * 60 * 1000).toISOString()
+    createdAt: ago(65)
   }
-];
+  ];
+}
+
+export const SEED_LISTINGS: FoodListing[] = buildFreshSeedListings();
 
 // ==============================================================================
 // SEED EVENTS (EVENT MODE FOR BANQUETS & WEDDINGS)
@@ -540,6 +726,24 @@ export const SEED_EVENTS: ScheduledEvent[] = [
     vehicleNeeded: "Van with thermal cooler boxes",
     status: "upcoming",
     createdAt: new Date(nowMs - 20000000).toISOString()
+  },
+  {
+    id: "evt-04",
+    hostId: "usr_donor_haro_dsu",
+    hostName: "DSU Harohalli Annual Convocation",
+    title: "University Convocation Feast (Estimated 220 Plates)",
+    venueName: "Dayananda Sagar University Open Auditorium, Harohalli",
+    eventDate: "Saturday, 05 Dec 2026",
+    pickupTime: "9:00 PM - 10:30 PM",
+    estimatedPlates: 220,
+    foodType: "veg",
+    address: "Devarakaggalahalli, Harohalli, Kanakapura Road, Karnataka 562112",
+    lat: 12.6582,
+    lng: 77.4336,
+    contactPhone: "+91 98455 71204",
+    vehicleNeeded: "Tempo / Delivery Van",
+    status: "upcoming",
+    createdAt: new Date(nowMs - 10000000).toISOString()
   }
 ];
 
@@ -663,6 +867,17 @@ export const SEED_HOTSPOTS: WasteHotspot[] = [
     lat: 12.9784,
     lng: 77.6408,
     intensity: 0.7
+  },
+  {
+    id: "hotspot-07",
+    name: "Harohalli DSU & KIADB Corridor",
+    area: "Harohalli, Kanakapura Road, Karnataka",
+    type: "College Mess",
+    monthlyDonationsKg: 3400,
+    mealsShared: 8500,
+    lat: 12.6750,
+    lng: 77.4520,
+    intensity: 0.76
   }
 ];
 
@@ -718,6 +933,7 @@ class FoodResQStore {
       // Ignore in environments without BroadcastChannel
     }
 
+    const savedSeedVersion = localStorage.getItem('foodresq_seed_version');
     const savedProfiles = localStorage.getItem('foodresq_profiles');
     const savedListings = localStorage.getItem('foodresq_listings');
     const savedEvents = localStorage.getItem('foodresq_events');
@@ -726,8 +942,10 @@ class FoodResQStore {
     const savedCurrentUserId = localStorage.getItem('foodresq_current_user_id');
     const savedImpact = localStorage.getItem('foodresq_impact');
 
+    const freshSeedListings = buildFreshSeedListings(Date.now());
+
     this.profiles = savedProfiles ? JSON.parse(savedProfiles) : [...SEED_PROFILES];
-    this.listings = savedListings ? JSON.parse(savedListings) : [...SEED_LISTINGS];
+    this.listings = savedListings ? JSON.parse(savedListings) : [...freshSeedListings];
     this.events = savedEvents ? JSON.parse(savedEvents) : [...SEED_EVENTS];
     this.deliveries = savedDeliveries ? JSON.parse(savedDeliveries) : [...SEED_DELIVERIES];
     this.notifications = savedNotifications ? JSON.parse(savedNotifications) : [
@@ -748,7 +966,68 @@ class FoodResQStore {
       if (found) this.currentUser = found;
     }
 
+    // Expire any past-deadline user listings first
     this.checkAndExpireListings();
+
+    // Ensure newly added seed data (e.g. Harohalli, Karnataka) is present and demo seed lots stay non-expired
+    const activeNonExpiredCount = this.listings.filter(
+      (l) => l.status === 'available' && new Date(l.safeUntil).getTime() > Date.now()
+    ).length;
+
+    if (savedSeedVersion !== SEED_VERSION || activeNonExpiredCount < 4) {
+      this.syncFreshSeedData(freshSeedListings);
+      localStorage.setItem('foodresq_seed_version', SEED_VERSION);
+    }
+  }
+
+  private syncFreshSeedData(freshSeedListings: FoodListing[]) {
+    const now = Date.now();
+    let changed = false;
+
+    // Merge missing profiles (e.g., Harohalli NGO)
+    SEED_PROFILES.forEach((seedProfile) => {
+      if (!this.profiles.some((p) => p.id === seedProfile.id)) {
+        this.profiles.push(seedProfile);
+        changed = true;
+      }
+    });
+
+    // Merge missing events (e.g., Harohalli DSU convocation)
+    SEED_EVENTS.forEach((seedEvt) => {
+      if (!this.events.some((e) => e.id === seedEvt.id)) {
+        this.events.push(seedEvt);
+        changed = true;
+      }
+    });
+
+    // Refresh expired demo seed listings and insert any missing seed listings (e.g., Harohalli)
+    freshSeedListings.forEach((seedItem) => {
+      const idx = this.listings.findIndex((l) => l.id === seedItem.id);
+      if (idx === -1) {
+        this.listings.unshift(seedItem);
+        changed = true;
+      } else {
+        const existing = this.listings[idx];
+        const isExpiredOrOld =
+          existing.status === 'expired' ||
+          (existing.status === 'available' && new Date(existing.safeUntil).getTime() <= now);
+
+        if (isExpiredOrOld) {
+          const lifetimeHrs = SEED_LIFETIME_HOURS[seedItem.id] ?? 5.0;
+          this.listings[idx] = {
+            ...existing,
+            status: 'available',
+            safeUntil: hoursFrom(now, lifetimeHrs),
+            createdAt: seedItem.createdAt
+          };
+          changed = true;
+        }
+      }
+    });
+
+    if (changed) {
+      this.persist();
+    }
   }
 
   private persist() {
@@ -1286,7 +1565,7 @@ class FoodResQStore {
 
   public resetToDefaultSeed() {
     this.profiles = [...SEED_PROFILES];
-    this.listings = [...SEED_LISTINGS];
+    this.listings = buildFreshSeedListings(Date.now());
     this.events = [...SEED_EVENTS];
     this.deliveries = [...SEED_DELIVERIES];
     this.impact = { ...SEED_IMPACT };

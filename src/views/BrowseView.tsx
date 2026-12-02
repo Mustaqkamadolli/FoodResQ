@@ -30,6 +30,7 @@ export const BrowseView: React.FC<BrowseViewProps> = ({
   const [viewMode, setViewMode] = useState<'both' | 'map' | 'list'>('both');
   const [searchQuery, setSearchQuery] = useState('');
   const [vegFilter, setVegFilter] = useState<'all' | 'veg' | 'non-veg'>('all');
+  const [regionFilter, setRegionFilter] = useState<'all' | 'harohalli' | 'bengaluru'>('all');
   const [urgentOnly, setUrgentOnly] = useState(false);
   const [minPlates, setMinPlates] = useState<number>(0);
   const [sortBy, setSortBy] = useState<'soonest' | 'plates' | 'recent'>('soonest');
@@ -37,9 +38,22 @@ export const BrowseView: React.FC<BrowseViewProps> = ({
 
   // Filter listings
   const filteredListings = useMemo(() => {
+    const now = Date.now();
     return listings.filter((item) => {
       // Don't show already collected or expired items in active browse
       if (item.status === 'collected' || item.status === 'expired') return false;
+      if (new Date(item.safeUntil).getTime() <= now) return false;
+
+      // Region filter
+      if (regionFilter !== 'all') {
+        const addrLower = item.pickupAddress.toLowerCase();
+        const isHarohalli =
+          addrLower.includes('harohalli') ||
+          addrLower.includes('ramanagara') ||
+          addrLower.includes('kanakapura');
+        if (regionFilter === 'harohalli' && !isHarohalli) return false;
+        if (regionFilter === 'bengaluru' && isHarohalli) return false;
+      }
 
       // Search match
       if (searchQuery.trim()) {
@@ -57,7 +71,7 @@ export const BrowseView: React.FC<BrowseViewProps> = ({
 
       // Urgent filter (<2 hours)
       if (urgentOnly) {
-        const diffHrs = (new Date(item.safeUntil).getTime() - Date.now()) / (3600 * 1000);
+        const diffHrs = (new Date(item.safeUntil).getTime() - now) / (3600 * 1000);
         if (diffHrs > 2) return false;
       }
 
@@ -76,7 +90,7 @@ export const BrowseView: React.FC<BrowseViewProps> = ({
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       }
     });
-  }, [listings, searchQuery, vegFilter, urgentOnly, minPlates, sortBy]);
+  }, [listings, searchQuery, vegFilter, regionFilter, urgentOnly, minPlates, sortBy]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -91,7 +105,7 @@ export const BrowseView: React.FC<BrowseViewProps> = ({
                 Active Feed
               </span>
               <span className="text-xs font-mono text-[#595855]">
-                {filteredListings.length} surplus lots across Bengaluru
+                {filteredListings.length} active non-expired lots across Harohalli &amp; Bengaluru
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-davinci font-normal text-[#000000] mt-1.5">
@@ -148,7 +162,7 @@ export const BrowseView: React.FC<BrowseViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by dish name, area (Malleshwaram, Palace Grounds, Koramangala)..."
+              placeholder="Search by dish name or area (Harohalli, Malleshwaram, Palace Grounds, Koramangala)..."
               className="w-full text-xs pl-10 pr-4 py-2.5 rounded-[9px] border border-[#dfdcd5] bg-[#ffffff] text-[#000000] placeholder-[#808080] outline-hidden focus:border-[#000000] font-sans"
             />
           </div>
@@ -227,6 +241,31 @@ export const BrowseView: React.FC<BrowseViewProps> = ({
           >
             Large Batches (&gt;50 plates)
           </button>
+
+          <span className="text-[#dfdcd5] select-none">|</span>
+
+          <button
+            onClick={() => setRegionFilter(regionFilter === 'harohalli' ? 'all' : 'harohalli')}
+            className={`px-3 py-1 rounded-[28.8px] text-xs whitespace-nowrap transition-all flex items-center gap-1.5 border ${
+              regionFilter === 'harohalli'
+                ? 'bg-[#064E3B] text-[#ffffff] border-[#064E3B]'
+                : 'bg-[#e7e5e4] text-[#000000] border-[#dfdcd5] hover:border-[#064E3B]'
+            }`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${regionFilter === 'harohalli' ? 'bg-[#10B981]' : 'bg-[#064E3B]'}`}></span>
+            <span>Harohalli, Karnataka</span>
+          </button>
+
+          <button
+            onClick={() => setRegionFilter(regionFilter === 'bengaluru' ? 'all' : 'bengaluru')}
+            className={`px-3 py-1 rounded-[28.8px] text-xs whitespace-nowrap transition-all border ${
+              regionFilter === 'bengaluru'
+                ? 'bg-[#000000] text-[#ffffff] border-[#000000]'
+                : 'bg-[#e7e5e4] text-[#595855] border-[#dfdcd5] hover:border-[#000000]'
+            }`}
+          >
+            Bengaluru
+          </button>
         </div>
 
       </div>
@@ -240,6 +279,7 @@ export const BrowseView: React.FC<BrowseViewProps> = ({
             <FoodMap
               listings={filteredListings}
               selectedListingId={selectedListingId}
+              focusRegion={regionFilter}
               onSelectListing={(listing) => {
                 setSelectedListingId(listing.id);
                 onSelectListing(listing);
@@ -277,6 +317,7 @@ export const BrowseView: React.FC<BrowseViewProps> = ({
           <FoodMap
             listings={filteredListings}
             selectedListingId={selectedListingId}
+            focusRegion={regionFilter}
             onSelectListing={(listing) => {
               setSelectedListingId(listing.id);
               onSelectListing(listing);

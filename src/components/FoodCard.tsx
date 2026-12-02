@@ -20,11 +20,27 @@ export const FoodCard: React.FC<FoodCardProps> = ({ listing, onBook, onViewDetai
   const totalMins = Math.max(0, Math.floor(diffMs / (1000 * 60)));
   const hrs = Math.floor(totalMins / 60);
   const mins = totalMins % 60;
+  const diffHrs = diffMs / (1000 * 3600);
 
   let countdownText = `${hrs}h ${mins}m left`;
   if (diffMs <= 0 || isExpired) {
     countdownText = 'Expired';
   }
+
+  const addrLower = listing.pickupAddress.toLowerCase();
+  const isHarohalli =
+    addrLower.includes('harohalli') ||
+    addrLower.includes('ramanagara') ||
+    addrLower.includes('kanakapura');
+  const regionBadge = isHarohalli ? 'HAROHALLI, KARNATAKA' : 'BENGALURU';
+  const dotColor =
+    diffMs <= 0 || isExpired
+      ? 'bg-[#808080]'
+      : diffHrs < 2
+      ? 'bg-red-500'
+      : diffHrs < 6
+      ? 'bg-amber-500'
+      : 'bg-emerald-600';
 
   return (
     <div className="bg-[#e7e5e4] text-[#000000] rounded-[9px] border border-[#dfdcd5] overflow-hidden flex flex-col justify-between group transition-colors">
@@ -50,8 +66,9 @@ export const FoodCard: React.FC<FoodCardProps> = ({ listing, onBook, onViewDetai
 
         {/* Urgency countdown indicator */}
         <div className="absolute top-3 right-3">
-          <span className="font-grotesk text-[10px] font-medium tracking-wide px-2 py-0.5 bg-[#e7e5e4] text-[#000000] border border-[#dfdcd5] rounded-[28.8px]">
-            ⏱ {countdownText}
+          <span className="font-grotesk text-[10px] font-medium tracking-wide px-2.5 py-0.5 bg-[#e7e5e4] text-[#000000] border border-[#dfdcd5] rounded-[28.8px] inline-flex items-center gap-1.5">
+            <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
+            <span>{countdownText}</span>
           </span>
         </div>
 
@@ -68,7 +85,7 @@ export const FoodCard: React.FC<FoodCardProps> = ({ listing, onBook, onViewDetai
       <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
         <div>
           <span className="font-grotesk text-[9px] uppercase tracking-widest text-[#595855] block mb-1">
-            EXHIBIT ENTRY • BENGALURU
+            EXHIBIT ENTRY • {regionBadge}
           </span>
           <h3 
             onClick={() => onViewDetails(listing)}

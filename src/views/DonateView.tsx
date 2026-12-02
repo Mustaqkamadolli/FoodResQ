@@ -1,4 +1,5 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import L from 'leaflet';
 import confetti from 'canvas-confetti';
 import { SupportedLanguage, UserProfile, FoodType } from '../types';
 import { translations } from '../i18n/translations';
@@ -16,6 +17,12 @@ import {
   Camera
 } from 'lucide-react';
 
+function toLocalDateTimeInput(hoursAhead: number): string {
+  const target = new Date(Date.now() + hoursAhead * 3600 * 1000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}T${pad(target.getHours())}:${pad(target.getMinutes())}`;
+}
+
 interface DonateViewProps {
   currentUser: UserProfile;
   currentLang: SupportedLanguage;
@@ -31,6 +38,9 @@ export const DonateView: React.FC<DonateViewProps> = ({
 }) => {
   const t = translations[currentLang];
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pickerMapContainerRef = useRef<HTMLDivElement>(null);
+  const pickerMapRef = useRef<L.Map | null>(null);
+  const pickerMarkerRef = useRef<L.Marker | null>(null);
 
   // Form states
   const [photoUrl, setPhotoUrl] = useState<string>(
@@ -43,13 +53,10 @@ export const DonateView: React.FC<DonateViewProps> = ({
   const [foodType, setFoodType] = useState<FoodType>('veg');
   const [plates, setPlates] = useState<number>(45);
   const [kg, setKg] = useState<number>(18);
-  const [safeUntilTime, setSafeUntilTime] = useState<string>(() => {
-    const d = new Date(Date.now() + 4 * 3600 * 1000);
-    return d.toISOString().slice(0, 16);
-  });
-  const [pickupAddress, setPickupAddress] = useState('8th Cross, Malleshwaram, Bengaluru');
-  const [pickupLat, setPickupLat] = useState<number>(13.0031);
-  const [pickupLng, setPickupLng] = useState<number>(77.5703);
+  const [safeUntilTime, setSafeUntilTime] = useState<string>(() => toLocalDateTimeInput(6));
+  const [pickupAddress, setPickupAddress] = useState('Harohalli Main Road, Kanakapura Road, Karnataka 562112');
+  const [pickupLat, setPickupLat] = useState<number>(12.6801);
+  const [pickupLng, setPickupLng] = useState<number>(77.4699);
   const [phone, setPhone] = useState(currentUser.phone || '+91 98450 12345');
   const [notes, setNotes] = useState('');
 
@@ -155,6 +162,69 @@ export const DonateView: React.FC<DonateViewProps> = ({
     }
   };
 
+  // Initialize interactive Leaflet pickup pin selector map
+  useEffect(() => {
+    if (!pickerMapContainerRef.current || pickerMapRef.current) return;
+
+    const map = L.map(pickerMapContainerRef.current, {
+      center: [pickupLat, pickupLng],
+      zoom: 13,
+      zoomControl: true,
+      attributionControl: false
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      subdomains: ['a', 'b', 'c']
+    }).addTo(map);
+
+    const pinIcon = L.divIcon({
+      className: 'donate-picker-pin',
+      html: `<div style="width: 26px; height: 26px; background: #000000; color: #ffffff; border: 3px solid #ffffff; border-radius: 50%; box-shadow: 0 3px 10px rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; font-size: 12px; transform: translate(-50%, -50%);">📍</div>`,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0]
+    });
+
+    const marker = L.marker([pickupLat, pickupLng], { icon: pinIcon, draggable: true }).addTo(map);
+
+    marker.on('dragend', () => {
+      const pos = marker.getLatLng();
+      setPickupLat(Number(pos.lat.toFixed(5)));
+      setPickupLng(Number(pos.lng.toFixed(5)));
+    });
+
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      const lat = Number(e.latlng.lat.toFixed(5));
+      const lng = Number(e.latlng.lng.toFixed(5));
+      setPickupLat(lat);
+      setPickupLng(lng);
+      marker.setLatLng([lat, lng]);
+    });
+
+    pickerMapRef.current = map;
+    pickerMarkerRef.current = marker;
+
+    return () => {
+      map.remove();
+      pickerMapRef.current = null;
+      pickerMarkerRef.current = null;
+    };
+  }, []);
+
+  // Sync marker position whenever pickupLat/Lng updates from buttons
+  useEffect(() => {
+    if (pickerMapRef.current && pickerMarkerRef.current) {
+      pickerMarkerRef.current.setLatLng([pickupLat, pickupLng]);
+      pickerMapRef.current.setView([pickupLat, pickupLng], pickerMapRef.current.getZoom(), { animate: true });
+    }
+  }, [pickupLat, pickupLng]);
+
+  const handleSelectPresetLocation = (lat: number, lng: number, address: string) => {
+    setPickupLat(lat);
+    setPickupLng(lng);
+    setPickupAddress(address);
+  };
+
   // Geolocation
   const handleUseLocation = () => {
     if (!navigator.geolocation) {
@@ -163,9 +233,11 @@ export const DonateView: React.FC<DonateViewProps> = ({
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setPickupLat(pos.coords.latitude);
-        setPickupLng(pos.coords.longitude);
-        setPickupAddress(`GPS: ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)} (Bengaluru)`);
+        const lat = Number(pos.coords.latitude.toFixed(5));
+        const lng = Number(pos.coords.longitude.toFixed(5));
+        setPickupLat(lat);
+        setPickupLng(lng);
+        setPickupAddress(`GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)} (Karnataka)`);
       },
       (err) => {
         alert("Unable to fetch GPS position: " + err.message);
@@ -190,6 +262,12 @@ export const DonateView: React.FC<DonateViewProps> = ({
 
     if (!title.trim()) {
       alert("Please provide a name or description for the food.");
+      return;
+    }
+
+    const chosenExpiryMs = new Date(safeUntilTime).getTime();
+    if (Number.isNaN(chosenExpiryMs) || chosenExpiryMs <= Date.now()) {
+      alert("Please set a future 'Safe to Eat Until' deadline so the food is not already expired.");
       return;
     }
 
@@ -440,21 +518,36 @@ export const DonateView: React.FC<DonateViewProps> = ({
 
           {/* Safe Until Date & Time Picker */}
           <div>
-            <label className="block text-xs font-mono text-[#000000] uppercase tracking-wider mb-1.5">
-              Safe to Eat Until (Strict Expiry Deadline)
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <label className="block text-xs font-mono text-[#000000] uppercase tracking-wider">
+                Safe to Eat Until (Strict Expiry Deadline)
+              </label>
+              <div className="flex items-center gap-1.5">
+                {[4, 6, 10, 18].map((hrs) => (
+                  <button
+                    key={hrs}
+                    type="button"
+                    onClick={() => setSafeUntilTime(toLocalDateTimeInput(hrs))}
+                    className="text-[10px] font-mono px-2 py-0.5 rounded-[28.8px] border border-[#dfdcd5] bg-[#ffffff] hover:border-[#000000] text-[#000000] cursor-pointer"
+                  >
+                    +{hrs}h fresh
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="relative">
               <Clock className="w-4 h-4 text-[#808080] absolute left-3.5 top-3" />
               <input
                 type="datetime-local"
                 required
+                min={toLocalDateTimeInput(0.5)}
                 value={safeUntilTime}
                 onChange={(e) => setSafeUntilTime(e.target.value)}
                 className="w-full text-xs sm:text-sm pl-10 pr-3.5 py-2.5 rounded-[9px] border border-[#dfdcd5] bg-[#ffffff] text-[#000000] font-sans"
               />
             </div>
             <p className="text-[11px] font-sans text-[#595855] mt-1">
-              Listings auto-expire and disappear when this safe consumption time passes.
+              Listings stay active on the map until this local deadline passes.
             </p>
           </div>
 
@@ -468,33 +561,75 @@ export const DonateView: React.FC<DonateViewProps> = ({
               III.
             </span>
             <h3 className="text-base font-davinci font-normal text-[#000000]">
-              Pickup Location, Contact & Instructions
+              Pickup Location, Map Pin &amp; Contact
             </h3>
           </div>
 
-          {/* Location with Geolocation Button */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
+          {/* Location with Quick Region Presets & Interactive Map Pin Picker */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-mono text-[#000000] uppercase tracking-wider">
                 Pickup Address / Venue
               </label>
-              <button
-                type="button"
-                onClick={handleUseLocation}
-                className="text-[11px] font-sans text-[#000000] underline flex items-center gap-1 hover:opacity-80"
-              >
-                <MapPin className="w-3.5 h-3.5" />
-                <span>Use Current Location</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSelectPresetLocation(
+                      12.6801,
+                      77.4699,
+                      'Harohalli Main Road, Kanakapura Road, Harohalli, Karnataka 562112'
+                    )
+                  }
+                  className="text-[11px] font-mono px-2.5 py-1 rounded-[28.8px] border border-[#064E3B] bg-[#064E3B] text-white hover:opacity-90 cursor-pointer"
+                >
+                  📍 Harohalli, KA
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSelectPresetLocation(
+                      13.0031,
+                      77.5703,
+                      '8th Cross, Malleshwaram, Bengaluru'
+                    )
+                  }
+                  className="text-[11px] font-mono px-2.5 py-1 rounded-[28.8px] border border-[#dfdcd5] bg-[#ffffff] text-[#000000] hover:border-[#000000] cursor-pointer"
+                >
+                  📍 Bengaluru
+                </button>
+                <button
+                  type="button"
+                  onClick={handleUseLocation}
+                  className="text-[11px] font-sans text-[#000000] underline flex items-center gap-1 hover:opacity-80 cursor-pointer"
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>Use Current Location</span>
+                </button>
+              </div>
             </div>
             <input
               type="text"
               required
               value={pickupAddress}
               onChange={(e) => setPickupAddress(e.target.value)}
-              placeholder="e.g. Kalyana Mantapa, 8th Cross, Malleshwaram, Bengaluru"
+              placeholder="e.g. Near Bus Stand, Harohalli, Karnataka 562112"
               className="w-full text-xs sm:text-sm p-3 rounded-[9px] border border-[#dfdcd5] bg-[#ffffff] text-[#000000] font-sans"
             />
+
+            {/* Interactive Leaflet Map Pin Selector */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-mono text-[#595855]">
+                <span>Click anywhere on the map (or drag pin) to mark exact pickup spot:</span>
+                <span className="text-[#000000]">
+                  {pickupLat.toFixed(4)}° N, {pickupLng.toFixed(4)}° E
+                </span>
+              </div>
+              <div
+                ref={pickerMapContainerRef}
+                className="w-full h-56 rounded-[9px] border border-[#dfdcd5] overflow-hidden z-10"
+              />
+            </div>
           </div>
 
           {/* Contact Phone */}

@@ -21,7 +21,11 @@ interface FoodMapProps {
   onSelectListing: (listing: FoodListing) => void;
   userLocation?: [number, number];
   onUserLocationChange?: (coords: [number, number]) => void;
+  focusRegion?: 'all' | 'harohalli' | 'bengaluru';
 }
+
+const HAROHALLI_CENTER: [number, number] = [12.6750, 77.4560];
+const BENGALURU_CENTER: [number, number] = [12.9716, 77.5946];
 
 function formatCountdown(safeUntil: string): string {
   const diffMs = new Date(safeUntil).getTime() - Date.now();
@@ -37,7 +41,8 @@ export const FoodMap: React.FC<FoodMapProps> = ({
   selectedListingId,
   onSelectListing,
   userLocation,
-  onUserLocationChange
+  onUserLocationChange,
+  focusRegion = 'all'
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -45,6 +50,7 @@ export const FoodMap: React.FC<FoodMapProps> = ({
   const userMarkerRef = useRef<L.Marker | null>(null);
   const routePolylineRef = useRef<L.Polyline | null>(null);
   const routeCasingRef = useRef<L.Polyline | null>(null);
+  const hasFittedInitialRef = useRef(false);
 
   // Real-time user coordinates: Default to Central Bengaluru (MG Road / Vidhana Soudha)
   const [liveLocation, setLiveLocation] = useState<[number, number]>(
@@ -175,10 +181,15 @@ export const FoodMap: React.FC<FoodMapProps> = ({
     Object.values(markersRef.current).forEach((m) => m.remove());
     markersRef.current = {};
 
+    const activeMarkers: L.LatLngExpression[] = [];
+
     listings.forEach((item) => {
       if (item.status === 'collected' || item.status === 'expired') return;
+      if (new Date(item.safeUntil).getTime() <= Date.now()) return;
 
       const countdownText = formatCountdown(item.safeUntil);
+      const diffHrs = (new Date(item.safeUntil).getTime() - Date.now()) / (3600 * 1000);
+      const urgencyDotColor = diffHrs < 2 ? '#ef4444' : diffHrs < 6 ? '#f59e0b' : '#10b981';
       const isSelected = item.id === selectedListingId;
 
       const pinIcon = L.divIcon({
@@ -200,6 +211,7 @@ export const FoodMap: React.FC<FoodMapProps> = ({
               border: ${isSelected ? '2px solid #ffffff' : '1px solid #dfdcd5'};
               box-shadow: 0 2px 8px rgba(0,0,0,0.25);
             ">
+              <span style="width: 7px; height: 7px; border-radius: 50%; background: ${urgencyDotColor}; display: inline-block; flex-shrink: 0;"></span>
               <span>${item.quantityPlates} pl</span>
               <span style="color: #c4c3b6; font-size: 9px; font-weight: normal;">• ${countdownText}</span>
             </div>
@@ -217,6 +229,7 @@ export const FoodMap: React.FC<FoodMapProps> = ({
       });
 
       const marker = L.marker([item.pickupLat, item.pickupLng], { icon: pinIcon }).addTo(map);
+      activeMarkers.push([item.pickupLat, item.pickupLng]);
 
       // Museum Wall Label popup
       const popupHtml = `
@@ -278,7 +291,33 @@ export const FoodMap: React.FC<FoodMapProps> = ({
 
       markersRef.current[item.id] = marker;
     });
+
+    // Auto-fit map bounds on initial render so both Harohalli and Bengaluru markers are visible
+    if (!hasFittedInitialRef.current && activeMarkers.length > 0 && !selectedListingId) {
+      hasFittedInitialRef.current = true;
+      const bounds = L.latLngBounds(activeMarkers);
+      map.fitBounds(bounds, { padding: [55, 55], maxZoom: 13 });
+    }
   }, [listings, selectedListingId, onSelectListing]);
+
+  // Smoothly focus map when region filter changes
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || selectedListingId) return;
+
+    if (focusRegion === 'harohalli') {
+      map.setView(HAROHALLI_CENTER, 13, { animate: true });
+    } else if (focusRegion === 'bengaluru') {
+      map.setView(BENGALURU_CENTER, 12, { animate: true });
+    } else if (focusRegion === 'all' && listings.length > 0) {
+      const coords = listings
+        .filter((l) => l.status !== 'collected' && l.status !== 'expired' && new Date(l.safeUntil).getTime() > Date.now())
+        .map((l) => [l.pickupLat, l.pickupLng] as L.LatLngExpression);
+      if (coords.length > 0) {
+        map.fitBounds(L.latLngBounds(coords), { padding: [55, 55], maxZoom: 13, animate: true });
+      }
+    }
+  }, [focusRegion]);
 
   // 5. Handle Turn-by-Turn Route Guidance Calculation
   const handleGuideRoute = async (targetListing: FoodListing) => {
@@ -367,16 +406,51 @@ export const FoodMap: React.FC<FoodMapProps> = ({
     );
   };
 
+  const handleFitAllPins = () => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const coords = listings
+      .filter((l) => l.status !== 'collected' && l.status !== 'expired' && new Date(l.safeUntil).getTime() > Date.now())
+      .map((l) => [l.pickupLat, l.pickupLng] as L.LatLngExpression);
+    if (coords.length > 0) {
+      map.fitBounds(L.latLngBounds(coords), { padding: [55, 55], maxZoom: 13, animate: true });
+    }
+  };
+
   return (
     <div className="relative w-full h-full min-h-[460px] rounded-[9px] overflow-hidden border border-[#dfdcd5] bg-[#dfdcd5]">
       {/* Map DOM Container */}
       <div ref={mapContainerRef} className="w-full h-full z-10" />
 
-      {/* Top Left Tag: Genuine OSM status indicator */}
-      <div className="absolute top-4 left-4 z-20 flex items-center gap-2">
+      {/* Top Left Tag & Region Jump Pills */}
+      <div className="absolute top-4 left-4 z-20 flex flex-wrap items-center gap-2 max-w-[calc(100%-8rem)]">
         <div className="bg-[#e7e5e4] px-3 py-1.5 rounded-[4px] border border-[#dfdcd5] text-[10px] font-mono uppercase tracking-wider text-[#000000] flex items-center gap-2 shadow-xs">
           <span className={`w-2 h-2 rounded-full ${locationStatus === 'live' ? 'bg-green-600 animate-pulse' : 'bg-black'}`}></span>
-          <span>{locationStatus === 'live' ? 'GPS Active · Bengaluru OpenStreetMap' : 'Bengaluru OpenStreetMap'}</span>
+          <span>{locationStatus === 'live' ? 'GPS Active · Harohalli & Bengaluru OSM' : 'Harohalli & Bengaluru OpenStreetMap'}</span>
+        </div>
+
+        <div className="flex items-center gap-1 bg-[#ffffff]/95 p-1 rounded-[28.8px] border border-[#dfdcd5] shadow-xs">
+          <button
+            type="button"
+            onClick={handleFitAllPins}
+            className="px-2.5 py-0.5 rounded-[28.8px] text-[10px] font-mono text-[#000000] hover:bg-[#e7e5e4] transition-colors cursor-pointer"
+          >
+            All Pins
+          </button>
+          <button
+            type="button"
+            onClick={() => mapInstanceRef.current?.setView(HAROHALLI_CENTER, 13, { animate: true })}
+            className="px-2.5 py-0.5 rounded-[28.8px] text-[10px] font-mono bg-[#000000] text-[#ffffff] hover:opacity-85 transition-opacity cursor-pointer"
+          >
+            Harohalli, KA
+          </button>
+          <button
+            type="button"
+            onClick={() => mapInstanceRef.current?.setView(BENGALURU_CENTER, 12, { animate: true })}
+            className="px-2.5 py-0.5 rounded-[28.8px] text-[10px] font-mono text-[#000000] hover:bg-[#e7e5e4] transition-colors cursor-pointer"
+          >
+            Bengaluru
+          </button>
         </div>
       </div>
 
